@@ -53,3 +53,31 @@ test('falls back to recognizing values when there is no header', () => {
   assert.deepEqual(plain(parseSectionRow(['12343', 'CSCE', '221', '501', '4', '45'], null)),
     { crn: '12343', subject: 'CSCE', course: '221', section: '501', seatsOpen: null });
 });
+
+// Header and row text from a generated schedule (/schedules/<id>) and the shopping cart,
+// copied from the live site on 2026-12-01. textContent keeps the sr-only labels.
+const GENERATED_HEADER = ['', 'Additional information', 'Lock status', 'Status', 'CRN #', 'Subject', 'Course', 'Section', 'Credits', 'Seats Open', 'Instruction Mode', 'Day(s) & Location(s)'];
+const CART_HEADER = ['', 'Additional information', 'CRN #', 'Subject', 'Course', 'Section', 'Credits', 'Seats Open', 'Instruction Mode', 'Day(s) & Location(s)'];
+
+test('a generated schedule keeps Not Enrolled rows and skips Enrolled ones', () => {
+  const columns = findSectionColumns(GENERATED_HEADER);
+  assert.deepEqual(plain(columns), { status: 3, crn: 4, subject: 5, course: 6, section: 7, seats: 9 });
+  const row = (status, crn, subject, course, section, seats) =>
+    ['', `Show Section Details for ${subject} ${course} #${crn}`, `Click to lock this class for ${subject} ${course}`,
+      status, crn, subject, course, section, '3', seats, 'Traditional Face-to-Face (F2F)', 'MW 8:30am - 11:00am ZACH 590'];
+  assert.deepEqual(plain(parseSectionRow(row('Not Enrolled', '37078', 'CSCE', '482', '934', '0'), columns)),
+    { crn: '37078', subject: 'CSCE', course: '482', section: '934', seatsOpen: 0 });
+  assert.equal(plain(parseSectionRow(row('Not Enrolled', '61343', 'CSCE', '489', '500', '35'), columns)).seatsOpen, 35);
+  assert.equal(parseSectionRow(row('Enrolled', '58352', 'CSCE', '412', '500', '0'), columns), null);
+  assert.equal(parseSectionRow(['', 'Prerequisites Restrictions'], columns), null);
+  assert.equal(parseSectionRow(['', 'Instructor: Nguyen, Tung T.'], columns), null);
+});
+
+test('reads shopping cart rows', () => {
+  const columns = findSectionColumns(CART_HEADER);
+  assert.deepEqual(plain(columns), { crn: 2, subject: 3, course: 4, section: 5, seats: 7 });
+  const row = ['', 'Show Section Details for STAT 303 - Statistical Methods #36934', '36934', 'STAT', '303', '505', '3', '0',
+    'Traditional Face-to-Face (F2F)', 'MWF 12:40pm - 1:30pm BLOC 113'];
+  assert.deepEqual(plain(parseSectionRow(row, columns)),
+    { crn: '36934', subject: 'STAT', course: '303', section: '505', seatsOpen: 0 });
+});

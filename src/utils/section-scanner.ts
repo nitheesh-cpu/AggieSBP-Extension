@@ -33,6 +33,11 @@ const COLUMN_PATTERNS: Array<[keyof SectionColumns, RegExp]> = [
 
 const clean = (text: string | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim();
 
+/** The id the API stores a watch under: `term-crn-subject-course-section`. */
+export function buildSectionId(termCode: string, crn: string, subject: string, courseNumber: string, section: string): string {
+  return `${termCode}-${crn}-${subject}-${courseNumber}-${section}`;
+}
+
 /** Maps header labels to column indexes; null when the table has no CRN column. */
 export function findSectionColumns(headers: string[]): SectionColumns | null {
   const columns: Partial<SectionColumns> = {};
@@ -75,7 +80,9 @@ export function parseSectionRow(cells: string[], columns: SectionColumns | null)
   }
 
   if (!/^\d{5}$/.test(crn) || !/^[A-Z]{3,4}$/.test(subject) || !/^\d{3}[A-Z]?$/.test(course)) return null;
-  if (/enrolled|registered/i.test(status)) return null;
+  // "Enrolled" or "Registered" only: generated schedules also list "Not Enrolled" rows,
+  // which are exactly the ones worth watching (G-016).
+  if (/^(enrolled|registered)\b/i.test(status)) return null;
 
   return {
     crn,

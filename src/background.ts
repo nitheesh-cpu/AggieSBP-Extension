@@ -127,7 +127,7 @@ const MESSAGE_EVENTS: Record<string, Schema> = {
   'ext-page-enhanced': { page: PAGES, weight: [5] },
   'ext-panel-open': { page: PAGES },
   'ext-professor-action': { action: ['details', 'rmp', 'expand-summary'] },
-  'ext-seat-alert-add': { source: ['scan', 'manual'] },
+  'ext-seat-alert-add': { source: ['scan', 'manual', 'table'] },
   'ext-howdy-import': { courses: 'count', completed: 'count', inProgress: 'count', planned: 'count', terms: 'count' },
   'ext-fit-import': { blocks: 'count' },
   'ext-access-prompt': { result: ['shown', 'granted', 'denied'] },

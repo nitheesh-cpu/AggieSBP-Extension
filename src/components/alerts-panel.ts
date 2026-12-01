@@ -2,11 +2,8 @@ import { extractTermFromUrl, convertUrlTermToTermCode, isRegistrationPage } from
 import { trackSection, untrackSection, getTrackedSections, TrackedSection } from '../services/tracking-service';
 import { debugLog } from '../utils/debug';
 import { reportUsage } from '../utils/usage';
-import { findSectionColumns, parseSectionRow, type ScannedSection } from '../utils/section-scanner';
-
-function buildSectionId(termCode: string, crn: string, subject: string, courseNumber: string, section: string): string {
-  return `${termCode}-${crn}-${subject}-${courseNumber}-${section}`;
-}
+import { buildSectionId, findSectionColumns, parseSectionRow, type ScannedSection } from '../utils/section-scanner';
+import { notifyWatchedChanged, sectionCellText, WATCHED_CHANGED } from './inline-alerts';
 
 function parseSectionId(sectionId: string): { termCode: string; crn: string; subject: string; courseNumber: string; section: string } | null {
   const parts = sectionId.split('-');
@@ -17,7 +14,7 @@ function parseSectionId(sectionId: string): { termCode: string; crn: string; sub
 
 function renderTrackedList(container: HTMLElement, tracked: TrackedSection[]): void {
   const list = document.createElement('div');
-  list.className = 'aggiesbp-alerts-list';
+  list.className = 'aggiesbp-alerts-list aggiesbp-alerts-watched';
 
   if (tracked.length === 0) {
     const empty = document.createElement('p');
@@ -50,6 +47,7 @@ function renderTrackedList(container: HTMLElement, tracked: TrackedSection[]): v
       const ok = await untrackSection(item.section_id);
       if (ok) {
         row.remove();
+        notifyWatchedChanged();
       } else {
         alert('Failed to remove alert. Please try again.');
       }
@@ -62,6 +60,23 @@ function renderTrackedList(container: HTMLElement, tracked: TrackedSection[]): v
 
   container.appendChild(list);
 }
+
+/**
+ * Redraws "Watched sections" in the open panel after a watch is added or removed anywhere
+ * (panel, scan, or a table button), so nobody has to refresh the tab.
+ */
+async function reloadWatchedList(): Promise<void> {
+  if (!document.querySelector('#prof-sidebar-tab-alerts .aggiesbp-alerts-watched')) return;
+  const tracked = await getTrackedSections();
+  // Look again after the wait: the panel may have been rebuilt meanwhile.
+  const current = document.querySelector('#prof-sidebar-tab-alerts .aggiesbp-alerts-watched');
+  const parent = current?.parentElement;
+  if (!parent) return;
+  parent.querySelectorAll(':scope > .aggiesbp-alerts-watched').forEach(el => el.remove());
+  renderTrackedList(parent, tracked);
+}
+
+window.addEventListener(WATCHED_CHANGED, () => { void reloadWatchedList(); });
 
 function renderAddAlertsSection(container: HTMLElement, termCode: string | null): void {
   const addAlertsWrapper = document.createElement('div');
@@ -166,7 +181,7 @@ function renderAddAlertsSection(container: HTMLElement, termCode: string | null)
       crnInput.value = '';
       manualSubmitBtn.textContent = 'Added \u2713';
       setTimeout(() => { manualSubmitBtn.textContent = '+ Add'; manualSubmitBtn.disabled = false; }, 2000);
-      alert('Alert added! Refresh the tab to see it.');
+      notifyWatchedChanged();
     } else {
       manualSubmitBtn.disabled = false;
       manualSubmitBtn.textContent = '+ Add';
@@ -207,7 +222,8 @@ function renderAddAlertsSection(container: HTMLElement, termCode: string | null)
         // Skip our own panel and anything hidden (e.g. collapsed tabs).
         const outsidePanel = (el: Element) =>
           !el.closest('#professor-compare-panel') && (el as HTMLElement).getClientRects().length > 0;
-        const cellText = (cell: Element) => cell.textContent || '';
+        // Without the table's own "Add alert" buttons (inline-alerts.ts).
+        const cellText = sectionCellText;
         const addSection = (found: ScannedSection | null) => {
           if (!found || discoveredSections.some(s => s.crn === found.crn)) return;
           discoveredSections.push({
@@ -220,7 +236,10 @@ function renderAddAlertsSection(container: HTMLElement, termCode: string | null)
 
         // Tables: read columns from the header, since each page orders them differently
         // (Build Schedule's Current Schedule table has an extra Status column, for example).
-        const tables = Array.from(mainContent.querySelectorAll('table')).filter(outsidePanel);
+        // The whole document, not just <main>: a generated schedule or the cart can render
+        // its "Schedule sections table" outside it. Only tables with a CRN column or rows
+        // that look like sections are read, so other tables add nothing (G-016).
+        const tables = Array.from(document.querySelectorAll('table')).filter(outsidePanel);
         tables.forEach(table => {
           const headerRow = table.tHead?.rows[0] ?? Array.from(table.rows).find(r => r.querySelector('th'));
           const columns = headerRow ? findSectionColumns(Array.from(headerRow.cells).map(cellText)) : null;
@@ -310,7 +329,7 @@ function renderAddAlertsSection(container: HTMLElement, termCode: string | null)
               reportUsage('ext-seat-alert-add', { source: 'scan' });
               addBtn.textContent = 'Added \u2713';
               addBtn.classList.add('success');
-              alert('Alert added! Refresh the tab to see it in your watched sections.');
+              notifyWatchedChanged();
             } else {
               addBtn.disabled = false;
               addBtn.textContent = '+ Add Alert';

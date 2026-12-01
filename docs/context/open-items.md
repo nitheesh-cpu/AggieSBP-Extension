@@ -57,8 +57,8 @@ Conflict-aware seat alerts (skip the notification if the section conflicts with 
 ### O-019: Howdy import in real use  (unverified)
 Shipped in 3.3.3 after testing on mock pages built from pasted HTML. Real-world completion was low in early analytics (about half of started imports finished, small numbers). Button-text detection for "Evaluate & Go Plan View" depends on Howdy's wording. The website planner cannot build schedules from completed-only imports (frontend repo item).
 
-### O-008: Section scanner relies on the first `<main>`  (open, unverified)
-`alerts-panel.ts` scans `document.querySelector('main') || document.body`. It was never confirmed that the live College Scheduler has a `<main>`; the fallback is the body. See G-016.
+### O-008: Section scanner relies on the first `<main>`  (closed 2026-12-01)
+`alerts-panel.ts` scanned `document.querySelector('main') || document.body`. Tables are now read from the whole document; grid rows still use `main`. See G-016.
 
 ## Tests and tooling
 

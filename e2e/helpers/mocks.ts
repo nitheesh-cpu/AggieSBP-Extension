@@ -21,6 +21,8 @@ export interface Mocks {
   requests: string[];
   /** Requests nothing mocked. They are aborted, so a test can prove nothing leaked to the real network. */
   unmocked: string[];
+  /** Seat alerts of the signed-in test user, kept by the mocked /users/tracking. */
+  tracked: Array<{ section_id: string; term_code: string }>;
   /** Wait until a usage event with this name was sent. */
   waitForStat(name: string, match?: (event: StatsEvent) => boolean): Promise<StatsEvent>;
 }
@@ -52,6 +54,7 @@ export async function installMocks(context: BrowserContext): Promise<Mocks> {
     stats: [],
     requests: [],
     unmocked: [],
+    tracked: [],
     async waitForStat(name, match = () => true) {
       await expect.poll(() => mocks.stats.some(event => event.name === name && match(event)), {
         message: `usage event "${name}" was sent`,
@@ -81,6 +84,7 @@ export async function installMocks(context: BrowserContext): Promise<Mocks> {
     }
     if (/\/currentschedule$/.test(pathname)) return html(route, 'collegescheduler-currentschedule.html');
     if (/\/courses\/\d+$/.test(pathname)) return html(route, 'collegescheduler-sections.html');
+    if (/\/schedules\/[^/]+$/.test(pathname)) return html(route, 'collegescheduler-schedule.html');
     return html(route, 'collegescheduler-cart.html');
   });
 
@@ -110,6 +114,19 @@ export async function installMocks(context: BrowserContext): Promise<Mocks> {
     const signedIn = request.headers()['authorization'] === `Bearer ${E2E_ACCESS_TOKEN}`;
     if (pathname === '/users/me' && signedIn) return json(route, { primary_email: 'student@example.test' });
     if (pathname === '/auth/signout') return json(route, { status: 'OK' });
+    if (pathname === '/users/tracking' && signedIn) {
+      if (request.method() === 'GET') return json(route, mocks.tracked);
+      if (request.method() === 'POST') {
+        const body = JSON.parse(request.postData() ?? '{}') as { section_id: string; term_code: string };
+        if (!mocks.tracked.some(t => t.section_id === body.section_id)) mocks.tracked.push(body);
+        return json(route, { status: 'ok' });
+      }
+    }
+    if (pathname.startsWith('/users/tracking/') && signedIn && request.method() === 'DELETE') {
+      const id = decodeURIComponent(pathname.slice('/users/tracking/'.length));
+      mocks.tracked = mocks.tracked.filter(t => t.section_id !== id);
+      return json(route, { status: 'ok' });
+    }
     // Signed out: the extension shows "Not signed in" and a sign-in link.
     if (pathname === '/users/me' || pathname.startsWith('/users/tracking')) return json(route, { detail: 'Unauthorized' }, 401);
     return json(route, { detail: 'not mocked' }, 404);

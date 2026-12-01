@@ -17,6 +17,7 @@ export const URLS = {
   sections: `${COLLEGE_SCHEDULER}${TERM_PATH}/courses/${COURSE_ID}`,
   currentSchedule: `${COLLEGE_SCHEDULER}${TERM_PATH}/currentschedule`,
   options: `${COLLEGE_SCHEDULER}${TERM_PATH}/options`,
+  generatedSchedule: `${COLLEGE_SCHEDULER}${TERM_PATH}/schedules/Q1NDRSM0MTANTgzNTJ8`,
   planner: `${HOWDY}/main/home/degree-planner-ui/planner`,
   curriculum: `${HOWDY}/main/home/degree-planner-ui/curriculum`,
 };

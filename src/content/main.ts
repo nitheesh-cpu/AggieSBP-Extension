@@ -9,6 +9,7 @@ import { isRegistrationPage, isCurrentSchedulePage } from '../utils/page-detecto
 import { debugLog } from '../utils/debug';
 import { exposeDebugUtils } from '../utils/debug';
 import { reportSampled } from '../utils/usage';
+import { syncInlineAlertButtons } from '../components/inline-alerts';
 
 type PanelMode = 'professors' | 'schedule-fit' | 'alerts';
 
@@ -24,6 +25,15 @@ function panelModeForCurrentPage(): PanelMode {
   if (isRegistrationPage()) return 'professors';
   if (isCurrentSchedulePage()) return 'schedule-fit';
   return 'alerts';
+}
+
+/** A table we can't read must never stop the sidebar loop. */
+function syncInlineButtonsSafely(): void {
+  try {
+    syncInlineAlertButtons();
+  } catch (error) {
+    debugLog('Inline alert buttons failed:', error);
+  }
 }
 
 /**
@@ -71,10 +81,13 @@ function panelModeForCurrentPage(): PanelMode {
   }
 
   syncPanel();
+  syncInlineButtonsSafely();
 
   // Schedule Builder is a SPA: pick up client-side navigation and re-add the button if it disappears.
   // Intentional polling: see docs/context/gotchas.md G-003
   setInterval(syncPanel, 1000);
+  // "Add alert" next to full sections in the site's own tables; same polling reason (G-003).
+  setInterval(syncInlineButtonsSafely, 1000);
   window.addEventListener('popstate', () => setTimeout(syncPanel, 100));
 
   // Set up periodic cache cleanup (every 10 minutes)

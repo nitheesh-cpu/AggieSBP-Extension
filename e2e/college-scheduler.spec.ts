@@ -1,5 +1,9 @@
 import { expect, panel, test, toggleButton } from './fixtures';
-import { URLS } from './helpers/data';
+import { TERM_CODE, URLS } from './helpers/data';
+import { E2E_ACCESS_TOKEN } from './helpers/mocks';
+
+// Sign-in cookies are set on the old address: aggiesbp.com needs an optional permission (D-020).
+const OLD_SITE = 'https://aggieschedulebuilderplus.vercel.app';
 
 test.describe('College Scheduler: course sections page', () => {
   test('shows the AggieSB+ button and a panel with professor ratings from the API', async ({ openPage, mocks }) => {
@@ -58,6 +62,9 @@ test.describe('College Scheduler: course sections page', () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('CSCE 121-501 (CRN 41201) · Full');
     await expect(rows.nth(1)).toContainText('CSCE 121-502 (CRN 41202)');
+    // The full section also gets a button in the page's own table.
+    await expect(page.locator('tr', { hasText: '41201' }).locator('.aggiesbp-inline-alert')).toHaveText('Add alert');
+    await expect(page.locator('.aggiesbp-inline-alert')).toHaveCount(1);
   });
 });
 
@@ -121,10 +128,66 @@ test.describe('College Scheduler: any other page', () => {
     await expect(page.getByText('You are not watching any sections yet.')).toBeVisible();
     // The cart table on the page is scanned for sections to watch.
     await expect(page.locator('.aggiesbp-discovered-row')).toHaveCount(2);
+    // And the full one gets an Add alert button in the cart table itself.
+    await expect(page.locator('tr', { hasText: '41201' }).locator('.aggiesbp-inline-alert')).toHaveCount(1);
 
     // No professor lookups on this kind of page.
     expect(mocks.requests.filter(request => request.includes('/professors/details'))).toEqual([]);
     expect(mocks.unmocked).toEqual([]);
+  });
+
+  test('a generated schedule lists its Not Enrolled sections, even outside <main> (G-016)', async ({ openPage }) => {
+    const page = await openPage(URLS.generatedSchedule);
+    await toggleButton(page).click();
+    await expect(panel(page).locator('.prof-panel-title')).toHaveText('Seat Alerts');
+    const rows = page.locator('#prof-sidebar-tab-alerts .aggiesbp-discovered-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('CSCE 482-934 (CRN 37078) · Full');
+    await expect(rows.nth(1)).toContainText('CSCE 489-500 (CRN 61343)');
+    // CSCE 412 is Enrolled, so it is not offered.
+    await expect(page.locator('#prof-sidebar-tab-alerts')).not.toContainText('58352');
+  });
+
+  test('a full section in the page table gets an Add alert button that works without a refresh', async ({ context, openPage, mocks }) => {
+    await context.addCookies([{ name: 'st-access-token', value: E2E_ACCESS_TOKEN, url: OLD_SITE }]);
+    const page = await openPage(URLS.generatedSchedule);
+    const dialogs: string[] = [];
+    page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
+
+    // Only the full section the student is not enrolled in: CSCE 412 is enrolled, CSCE 489 has seats.
+    const inline = page.locator('.aggiesbp-inline-alert');
+    await expect(inline).toHaveCount(1);
+    await expect(page.locator('tr', { hasText: '37078' }).locator('.aggiesbp-inline-alert')).toHaveText('Add alert');
+
+    await toggleButton(page).click();
+    const watchedList = page.locator('#prof-sidebar-tab-alerts .aggiesbp-alerts-watched');
+    await expect(watchedList).toContainText('You are not watching any sections yet.');
+    // The panel's own scan still reads the seat count next to the button.
+    await expect(page.locator('#prof-sidebar-tab-alerts .aggiesbp-discovered-row').first()).toContainText('CSCE 482-934 (CRN 37078) · Full');
+
+    await inline.click();
+    await expect(inline).toHaveText('Watching');
+    await expect(inline).toBeDisabled();
+    expect(mocks.tracked.map(t => t.section_id)).toEqual([`${TERM_CODE}-37078-CSCE-482-934`]);
+    // The panel's list updates in place: no "refresh the tab".
+    await expect(watchedList).toContainText(`CSCE 482-934 (CRN 37078, ${TERM_CODE})`);
+
+    // Removing it in the panel turns the table button back on.
+    await watchedList.getByRole('button', { name: 'Remove' }).click();
+    await expect(inline).toHaveText('Add alert');
+    await expect(inline).toBeEnabled();
+    expect(dialogs).toEqual([]);
+  });
+
+  test('signed out, the table button explains why it could not add the alert', async ({ openPage }) => {
+    const page = await openPage(URLS.generatedSchedule);
+    const dialog = page.waitForEvent('dialog');
+    const inline = page.locator('.aggiesbp-inline-alert');
+    await inline.click();
+    const shown = await dialog;
+    expect(shown.message()).toContain('signed in to AggieSB+');
+    await shown.dismiss();
+    await expect(inline).toHaveText('Add alert');
   });
 
   test('Sign in opens the connect page, which asks for access to aggiesbp.com first (D-020)', async ({ context, extensionId, openPage }) => {

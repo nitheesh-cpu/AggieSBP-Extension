@@ -100,7 +100,9 @@
 ### G-016: Section scanner details
 **Looks like:** header regexes without `\b`, and an odd `main` lookup in `alerts-panel.ts`.
 **Actually:** `textContent` drops the `<br>` in "CRN<br>#" and "Seats<br>Open", giving "CRN#" and "SeatsOpen", so the patterns are `/^crn/` and `/^seats/`. Columns are found by header text because Build Schedule has an extra Status column (fixed column positions produced rows like "64995 CSCE-421"). A `\D` typo once stripped literal text so "Secti"/"Enrol" passed as CRNs; rows are validated (5-digit CRN, real subject/course). Hidden elements are skipped with `getClientRects().length > 0`.
-**If you change it:** keep `tests/section-scanner.test.cjs` passing. The scanner searches `document.querySelector('main') || document.body`; whether the live site has a `<main>` was never confirmed (O-008).
+Only a status that starts with "Enrolled" or "Registered" is skipped: generated schedules (`/schedules/<id>`) mark the other rows "Not Enrolled", and the old `/enrolled/` test dropped every row there (fixed 2026-12-01). Tables are read from the whole document, not `<main>`, because the scan found nothing on generated schedules and the cart while it worked on course sections (2026-12-01, closes O-008).
+Since 2026-12-01 `inline-alerts.ts` also puts an "Add alert" button in the Seats Open cell of every full, not-enrolled row of any page table with that column, re-synced every second like the sidebar (G-003). Anything that reads those cells must use `sectionCellText`, or "0" reads as "0Add alert" and the section stops looking full. The button stops click propagation because the site selects or expands rows on click. Adding or removing a watch anywhere fires `aggiesbp:watched-changed`, which redraws the panel's "Watched sections" and the table buttons, so there is no "refresh the tab" step any more.
+**If you change it:** keep `tests/section-scanner.test.cjs` and the College Scheduler e2e tests passing. Grid rows without a table are still read only inside `main` (or the body).
 **Where:** `src/utils/section-scanner.ts`, `src/components/alerts-panel.ts`.
 
 ### G-021: "Account status unavailable - Retry" in the panel
