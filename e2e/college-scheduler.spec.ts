@@ -151,6 +151,9 @@ test.describe('College Scheduler: any other page', () => {
   test('a full section in the page table gets an Add alert button that works without a refresh', async ({ context, openPage, mocks }) => {
     await context.addCookies([{ name: 'st-access-token', value: E2E_ACCESS_TOKEN, url: OLD_SITE }]);
     const page = await openPage(URLS.generatedSchedule);
+    // The panel opens over the right side of the page. At 1280px it covered the mock table's
+    // Seats Open column on CI (Linux fonts are wider), so the click never landed.
+    await page.setViewportSize({ width: 1920, height: 900 });
     const dialogs: string[] = [];
     page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
 
