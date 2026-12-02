@@ -242,6 +242,19 @@ body {
 .cs-remove { width: 22px; height: 22px; color: var(--cs-maroon); }
 
 .cs-section-title { margin: 34px 0 10px; font-weight: 400; font-size: 26px; }
+/* The table bell, as src/components/inline-alerts.ts injects it on College Scheduler. */
+.cs-seats { white-space: nowrap; }
+.aggiesbp-inline-alert {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  width: 22px; height: 22px; margin: 0 0 0 4px; padding: 0; box-sizing: border-box;
+  border: 1px solid #500000; border-radius: 4px; background: #fff; color: #500000; cursor: pointer;
+}
+.aggiesbp-inline-alert svg { width: 14px; height: 14px; display: block; }
+.aggiesbp-inline-alert:hover:not(:disabled) { background: #500000; color: #fff; }
+.aggiesbp-inline-alert[data-state="watching"] { border-color: transparent; background: transparent; color: #3c763d; cursor: default; }
+.aggiesbp-inline-alert .aggiesbp-inline-alert-text {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
 .cs-seats-zero {
   display: inline-block;
   min-width: 28px;
@@ -354,6 +367,8 @@ body {
   text-decoration: none;
   cursor: pointer;
 }
+/* display: inline-flex above beat the hidden attribute, so Next showed on steps that wait for a click. */
+.tour-btn[hidden] { display: none; }
 .tour-btn:hover { background: var(--tour-maroon-hover); }
 .tour-btn-ghost { background: transparent; color: var(--tour-text); border-color: var(--tour-border); }
 .tour-btn-ghost:hover { background: var(--tour-bg); }

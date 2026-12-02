@@ -13,7 +13,7 @@
 ### G-002: The onboarding page duplicates the panel markup on purpose
 **Looks like:** `src/onboarding/main.ts` (857 lines) re-creates professor cards and the Fit My Schedule animation instead of importing `professors-panel.ts`.
 **Actually:** it is built by the main vite config as an HTML page. Importing modules shared with the content script would create a shared chunk. The tour also needs mock data and no API calls.
-**If you change it:** when you change professor card markup, classes, or the Fit animation, make the same change in `src/onboarding/main.ts`. Panel CSS is shared (`public/css/professor-panel.css`). Only the panel follows the dark-mode setting. Steps with `waitFor` advance on real clicks; `alreadyDone` handles Back. Use instant `scrollIntoView({block:'nearest'})` (smooth scroll needs rendered frames).
+**If you change it:** when you change professor card markup, classes, the Fit animation, or the table bell (`src/components/inline-alerts.ts`, its icons and CSS), make the same change in `src/onboarding/main.ts` and `onboarding.css`. Panel CSS is shared (`public/css/professor-panel.css`). Only the panel follows the dark-mode setting. Steps with `waitFor` advance on real clicks; `alreadyDone` handles Back. Use instant `scrollIntoView({block:'nearest'})` (smooth scroll needs rendered frames).
 **Where:** `src/onboarding/main.ts` header comment.
 
 ### G-008: `build-firefox/` is wiped on every Firefox build, and can be stale

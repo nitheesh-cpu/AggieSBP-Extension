@@ -184,7 +184,7 @@ function renderSectionsTable(): void {
       <td><input type="checkbox" checked aria-label="Include section ${s.section}"></td>
       <td>${INFO_ICON}</td>
       <td>${s.crn}</td><td>CSCE</td><td>221</td><td>${s.section}</td><td>4</td>
-      <td>${s.seats}</td><td>Traditional Face-to-Face<br>(F2F)</td><td class="cs-meetings">${meetingsHTML(s.meetings)}</td>
+      <td class="cs-seats">${s.seats === 0 ? `<span class="cs-seats-zero">0</span>${bellHTML(s.section)}` : s.seats}</td><td>Traditional Face-to-Face<br>(F2F)</td><td class="cs-meetings">${meetingsHTML(s.meetings)}</td>
     </tr>
     <tr class="cs-row-detail${i % 2 ? ' cs-row-alt' : ''}">
       <td></td><td colspan="9">${badgesHTML(s.badges)}<div class="cs-instructor"><strong>Instructor:</strong> ${s.instructor}</div></td>
@@ -235,13 +235,14 @@ function renderBuildSchedule(): void {
   }
   renderCurrentSchedule('#mock-build-current-body', 'checkbox');
   const cart = $('#mock-cart-body');
-  const full = SECTIONS[0];
+  // 503, not 501: by this point of the tour 501 is already watched from the panel.
+  const full = SECTIONS[2];
   if (cart) {
     cart.innerHTML = `
       <tr class="cs-row">
         <td><input type="checkbox" checked aria-label="Include CSCE 221-${full.section}"></td><td>${INFO_ICON}</td>
         <td>${full.crn}</td><td>CSCE</td><td>221</td><td>${full.section}</td><td>4</td>
-        <td><span class="cs-seats-zero">0</span></td><td>Traditional Face-to-Face<br>(F2F)</td><td class="cs-meetings">${meetingsHTML(full.meetings)}</td>
+        <td class="cs-seats"><span class="cs-seats-zero">0</span>${bellHTML(full.section)}</td><td>Traditional Face-to-Face<br>(F2F)</td><td class="cs-meetings">${meetingsHTML(full.meetings)}</td>
       </tr>
       <tr class="cs-row-detail">
         <td></td><td colspan="9">${badgesHTML(full.badges)}<div class="cs-instructor"><strong>Instructor:</strong> ${full.instructor}</div></td>
@@ -331,6 +332,44 @@ function accountStatus(): string {
 
 const watched: string[] = [];
 
+// The bell College Scheduler's own tables get next to a full section. Same markup, icons and
+// classes as src/components/inline-alerts.ts (duplicated on purpose, G-002).
+const BELL_ADD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M15 8h6"/><path d="M18 5v6"/><path d="M20.002 14.464a9 9 0 0 0 .738.863A1 1 0 0 1 20 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 8.75-5.332"/></svg>';
+const BELL_WATCHING = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path fill="currentColor" d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
+
+function bellInner(isWatched: boolean): string {
+  return `${isWatched ? BELL_WATCHING : BELL_ADD}<span class="aggiesbp-inline-alert-text">${isWatched ? 'Watching' : 'Add alert'}</span>`;
+}
+
+function bellHTML(section: string): string {
+  return `<button type="button" class="aggiesbp-inline-alert" data-section="${section}" data-state="add" title="Add a seat alert: get a notification when a seat opens">${bellInner(false)}</button>`;
+}
+
+/** Brings every bell in the mock tables in line with the watched list. */
+function refreshBells(): void {
+  document.querySelectorAll<HTMLButtonElement>('.aggiesbp-inline-alert[data-section]').forEach(btn => {
+    const isWatched = watched.includes(btn.dataset.section!);
+    if (btn.dataset.state === (isWatched ? 'watching' : 'add')) return;
+    btn.dataset.state = isWatched ? 'watching' : 'add';
+    btn.disabled = isWatched;
+    btn.title = isWatched
+      ? 'Watching: you get a notification when a seat opens'
+      : 'Add a seat alert: get a notification when a seat opens';
+    btn.innerHTML = bellInner(isWatched);
+  });
+}
+
+document.addEventListener('click', event => {
+  const btn = (event.target as Element | null)?.closest<HTMLButtonElement>('.aggiesbp-inline-alert[data-section]');
+  if (!btn || btn.disabled) return;
+  event.preventDefault();
+  if (!watched.includes(btn.dataset.section!)) watched.push(btn.dataset.section!);
+  refreshBells();
+  // The open panel updates in place, like the real one.
+  document.querySelectorAll<HTMLElement>('#prof-sidebar-tab-alerts').forEach(renderAlerts);
+  tour.emit('inline-alert-added');
+});
+
 function renderAlerts(container: HTMLElement): void {
   const full = SECTIONS.filter(s => s.seats === 0);
   container.innerHTML = `
@@ -354,6 +393,7 @@ function renderAlerts(container: HTMLElement): void {
       if (!watched.includes(btn.dataset.section!)) watched.push(btn.dataset.section!);
       markAdded(btn);
       document.querySelectorAll<HTMLElement>('#prof-sidebar-tab-alerts').forEach(renderWatched);
+      refreshBells();
       tour.emit('alert-added');
     });
   });
@@ -377,6 +417,7 @@ function renderWatched(container: HTMLElement): void {
   list.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach(btn => btn.addEventListener('click', () => {
     watched.splice(watched.indexOf(btn.dataset.remove!), 1);
     document.querySelectorAll<HTMLElement>('#prof-sidebar-tab-alerts').forEach(renderAlerts);
+    refreshBells();
   }));
 }
 
@@ -551,6 +592,8 @@ interface Step {
   /** True when the waited-for action already happened (e.g. after going Back). */
   alreadyDone?: () => boolean;
   hint?: string;
+  /** Where to scroll the target to; default 'nearest'. */
+  scrollBlock?: ScrollLogicalPosition;
   /** Puts the panel in the state this step needs, so Back works too. */
   setup?: () => void;
   onEnter?: () => void;
@@ -610,16 +653,25 @@ const STEPS: Step[] = [
     setup: () => { openPanel(true); selectPanelTab('alerts'); },
   },
   {
+    scene: 'build', target: '#mock-cart-body td.cs-seats',
+    title: 'Or straight from the table',
+    body: 'Full sections get a bell next to their 0, on course sections, your cart and generated schedules. CSCE 221-503 in your cart is full. Click the bell to watch it.',
+    waitFor: 'inline-alert-added', hint: 'Click the bell', alreadyDone: () => watched.includes('503'),
+    // The cart is at the bottom of the page; 'nearest' left the bell on the screen's edge.
+    scrollBlock: 'center',
+    setup: () => openPanel(false),
+  },
+  {
     scene: 'build', target: '#prof-toggle-btn',
     title: 'It follows you around',
-    body: 'On Build Schedule and Shopping Cart, the same button opens Seat Alerts. Handy when a section in your cart shows 0 seats, like CSCE 221-501 here. Open it.',
+    body: 'On Build Schedule and Shopping Cart, the same button opens Seat Alerts. Open it.',
     waitFor: 'panel-opened', hint: 'Click the AggieSB+ button',
     setup: () => openPanel(false),
   },
   {
     scene: 'build', target: '#professor-compare-panel',
     title: 'Alerts from anywhere',
-    body: 'Your watched sections show up here too, along with the manual entry form when you know the CRN.',
+    body: 'The section you just watched from the table is already in your watched sections, no refresh needed. The manual entry form is here too, for when you know the CRN.',
     setup: () => openPanel(true),
   },
   {
@@ -702,7 +754,7 @@ const tour = (() => {
     // Wait for the panel to slide in, then bring targets below the fold (e.g. grades) into view.
     window.setTimeout(() => {
       if (STEPS[index] === step && step.target) {
-        document.querySelector(step.target)?.scrollIntoView({ block: 'nearest' });
+        document.querySelector(step.target)?.scrollIntoView({ block: step.scrollBlock ?? 'nearest' });
       }
     }, 350);
     position();

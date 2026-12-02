@@ -31,7 +31,7 @@ Cross-repo contracts (API shapes, URL handoffs to the website) are also recorded
 **Decision:** Bump `version` in `public/manifest.json` and `public/manifest-firefox.json` (they must match). `package.json` `version` (2.0.0) and `name` are stale on purpose and not bumped. Hotfixes: 3.3.4 -> 3.3.4.2 -> 3.3.4.3 -> 3.3.4.4. Commit pattern: a `fix:`/`feat:` commit, then a separate `chore: release X` / `chore: bump version to X` commit touching only the manifests.
 **Why:** stores reject re-used version numbers. The release workflow checks tag == both manifests. The owner asked to "just bump the fourth number".
 **Where:** `public/manifest*.json`, `.github/workflows/release.yml` step "Verify versions".
-**Status:** active. Version at time of writing: 3.3.4.4. The GPA-card commit `1f5e21a` came after it and is not released yet.
+**Status:** active. Version at time of writing: 3.4.0 (2026-12-01). 3.3.5 bumped the third number, and 3.4.0 the second for the table seat-alert buttons.
 
 ### D-005: Tag `v<version>` publishes to both stores; tests gate it  (2026-11-18)
 **Decision:** Pushing tag `v*` runs `release.yml`: verify versions, unit tests, build both targets, classic-script check on `background.js`, Playwright e2e, zips, GitHub Release, then Chrome Web Store upload and publish (only if all five `CWS_*` secrets exist) and Firefox Add-ons submit via `web-ext sign --channel listed` with a `git archive` source zip (only if `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` exist; it does not wait for AMO review, `--approval-timeout 0`). `ci.yml` and `e2e.yml` run on every push. `workflow_dispatch` on release uploads to the Chrome Web Store only; input `submit_for_review=false` makes a draft.
@@ -116,7 +116,7 @@ Cross-repo contracts (API shapes, URL handoffs to the website) are also recorded
 **Decision:** The grade bar and the caption `Official grades · X.XX GPA · N students` stay visible next to "No ratings yet". With no profile id the primary button links to the course page ("Course grades"), never to `/professor/null`. A card is `prof-card-empty` only if it has no ratings, no summary, no reviews AND no grade bar.
 **Why:** instructors with no review profile still have grade reports; the old card hid them and linked to a broken page.
 **Where:** `src/components/professors-panel.ts` (`gradeCaptionHTML`, `isEmpty`, card actions). Commit `1f5e21a`.
-**Status:** active, not released until the next version bump.
+**Status:** active, released in 3.3.5.
 
 ### D-018: Onboarding tour runs on a mock page and never calls the API  (2026-10-26)
 **Decision:** `onboarding.html` + `src/onboarding/main.ts` (12 steps) mimic College Scheduler (white page, maroon nav). It opens from `chrome.runtime.onInstalled` only for `reason === 'install'`; the popup Help tab has "Take the interactive tour". Professor names are made up; the A&M logo and the UIN line are omitted.
@@ -148,4 +148,4 @@ Cross-repo contracts (API shapes, URL handoffs to the website) are also recorded
 **Why:** `ext-page-enhanced` was 28% of Umami events and is only used for the ratio against `ext-panel-open`. Sidebar opens fell after 3.3.5 asked for site access on a click (D-020); the new event shows how many users reach and accept that prompt. It does not cover the College Scheduler sidebar itself.
 **Rejected:** sampling `ext-panel-open` (low volume, needs exact counts); a daily rollup (no place to keep state without a new permission).
 **Where:** `src/utils/usage.ts`, `src/background.ts`, `src/content/main.ts`, `src/content/howdy.ts`, `src/connect/main.ts`, `tests/usage-stats.test.cjs`.
-**Status:** not released yet (3.3.5 shipped without it). Firefox sends no analytics without data-collection consent, so it has no data.
+**Status:** released in 3.4.0 (3.3.5 shipped without it). Firefox sends no analytics without data-collection consent, so it has no data.
