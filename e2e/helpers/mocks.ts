@@ -63,9 +63,26 @@ export async function installMocks(context: BrowserContext): Promise<Mocks> {
     },
   };
 
+  const answerStats = (route: Route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+    const raw = request.postData() ?? '';
+    try {
+      const payload = (JSON.parse(raw) as { payload: { name: string; url: string; hostname: string; data?: Record<string, unknown> } }).payload;
+      mocks.stats.push({ name: payload.name, url: payload.url, hostname: payload.hostname, data: payload.data ?? {}, raw });
+    } catch {
+      mocks.stats.push({ name: '(unparseable)', url: '', hostname: '', data: {}, raw });
+    }
+    return route.fulfill({ status: 204, headers: CORS });
+  };
+
   // Lowest priority (registered first): refuse any other web request.
   await context.route(url => /^https?:$/.test(url.protocol), route => {
     const request = route.request();
+    // The extension sends ext-installed as soon as Chromium loads it, which can land between this
+    // route and the stats route below. That is still a stats request, not a leak (failed the
+    // 3.4.0 release run once).
+    if (request.url().startsWith(`${STATS}/`)) return answerStats(route);
     mocks.unmocked.push(`${request.method()} ${request.url()}`);
     return route.abort('blockedbyclient');
   });
@@ -132,18 +149,7 @@ export async function installMocks(context: BrowserContext): Promise<Mocks> {
     return json(route, { detail: 'not mocked' }, 404);
   });
 
-  await context.route(`${STATS}/**`, route => {
-    const request = route.request();
-    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-    const raw = request.postData() ?? '';
-    try {
-      const payload = (JSON.parse(raw) as { payload: { name: string; url: string; hostname: string; data?: Record<string, unknown> } }).payload;
-      mocks.stats.push({ name: payload.name, url: payload.url, hostname: payload.hostname, data: payload.data ?? {}, raw });
-    } catch {
-      mocks.stats.push({ name: '(unparseable)', url: '', hostname: '', data: {}, raw });
-    }
-    return route.fulfill({ status: 204, headers: CORS });
-  });
+  await context.route(`${STATS}/**`, answerStats);
 
   return mocks;
 }
