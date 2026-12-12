@@ -148,3 +148,8 @@ Since 2026-12-01 `inline-alerts.ts` also puts an "Add alert" button in the Seats
 **Actually:** the closed sidebar is `opacity:0` plus an off-screen transform, not `display:none`, so `toBeVisible()` is wrong; tests use the `collapsed` class and `toBeInViewport()`. The opt-out negative test was verified to fail when the opt-out check is broken. Extensions need a persistent context, hence no browser projects in `playwright.config.ts`. Fixtures are saved copies of real pages; the API is mocked.
 **If you change it:** keep the "any other request is aborted and recorded" safety net so tests never hit real sites or the real API.
 **Where:** `e2e/fixtures.ts`, `e2e/helpers/`, `playwright.config.ts`.
+
+### G-024: Removing a seat alert treats a 404 as removed
+**Looks like:** `untrackSection` returns true on a 404, which hides a failed delete.
+**Actually:** the backend answers 404 only when the watch is already gone (removed on the website, in another tab, or by the expired-term purge), which is what the user asked for. Before, the panel kept the row and showed "Failed to remove alert", so people clicked again; the website had a 38-request loop from this (2026-12-10 Umami review, website G-050). The Remove button is also disabled while its request runs.
+**Where:** `src/services/tracking-service.ts`, `src/components/alerts-panel.ts`.

@@ -44,11 +44,17 @@ function renderTrackedList(container: HTMLElement, tracked: TrackedSection[]): v
     removeBtn.className = 'aggiesbp-alerts-remove-btn';
     removeBtn.textContent = 'Remove';
     removeBtn.addEventListener('click', async () => {
-      const ok = await untrackSection(item.section_id);
+      // Disabled while the request runs, so repeated clicks don't send a burst of DELETEs.
+      if (removeBtn.disabled) return;
+      removeBtn.disabled = true;
+      removeBtn.textContent = 'Removing';
+      const ok = await untrackSection(item.section_id).catch(() => false);
       if (ok) {
         row.remove();
         notifyWatchedChanged();
       } else {
+        removeBtn.disabled = false;
+        removeBtn.textContent = 'Remove';
         alert('Failed to remove alert. Please try again.');
       }
     });

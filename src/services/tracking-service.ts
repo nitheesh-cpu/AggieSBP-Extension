@@ -57,6 +57,10 @@ export async function untrackSection(sectionId: string): Promise<boolean> {
     method: 'DELETE',
   });
 
+  // 404: the watch is already gone (removed on the website, in another tab, or by
+  // the expired-term purge). That is what the user asked for, so it counts as removed.
+  if (res.status === 404) return true;
+
   if (!res.ok) {
     errorLog('Failed to untrack section', sectionId, res.status);
   }
